@@ -1,6 +1,6 @@
-var S={subj:"All",mode:"practice",ans:{},mark:{},extra:[],perm:{}};
-function load(){try{var d=JSON.parse(localStorage.getItem("mdsPyq")||"{}");S.ans=d.ans||{};S.mark=d.mark||{};S.extra=d.extra||[];S.perm=d.perm||{}}catch(e){}}
-function save(){try{localStorage.setItem("mdsPyq",JSON.stringify({ans:S.ans,mark:S.mark,extra:S.extra,perm:S.perm}))}catch(e){}}
+var S={subj:"All",mode:"practice",ans:{},mark:{},extra:[],perm:{},mock:null};
+function load(){try{var d=JSON.parse(localStorage.getItem("mdsPyq")||"{}");S.ans=d.ans||{};S.mark=d.mark||{};S.extra=d.extra||[];S.perm=d.perm||{};S.mock=d.mock||null}catch(e){}}
+function save(){try{localStorage.setItem("mdsPyq",JSON.stringify({ans:S.ans,mark:S.mark,extra:S.extra,perm:S.perm,mock:S.mock}))}catch(e){}}
 function shuffled(n){var a=[],i,j,k,t;for(i=0;i<n;i++)a.push(i);for(j=n-1;j>0;j--){k=Math.floor(Math.random()*(j+1));t=a[j];a[j]=a[k];a[k]=t}return a}
 function optsOf(q){var p=S.perm[q.id];if(!p||p.length!==q.opts.length)p=q.opts.map(function(_,i){return i});return{o:p.map(function(i){return q.opts[i]}),a:p.indexOf(q.ans)}}
 function byId(id){return all().filter(function(q){return q.id===id})[0]}
@@ -43,6 +43,104 @@ function renderStats(){
   var qs=all(),a=0,c=0;qs.forEach(function(q){if(S.ans[q.id]!=null){a++;if(S.ans[q.id]===optsOf(q).a)c++}});
   $("stats").innerHTML='<div><b>'+a+'/'+qs.length+'</b>attempted</div><div><b>'+(a?Math.round(c*100/a)+'%':'–')+'</b>accuracy</div>';
 }
+/* Timed mock test */
+function fmtTime(s){if(s<0)s=0;var h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;function p(n){return(n<10?"0":"")+n}return(h?h+":":"")+p(m)+":"+p(x)}
+function mockRemain(){return Math.round((S.mock.endsAt-Date.now())/1000)}
+function mockQs(){return S.mock?S.mock.ids.map(byId).filter(Boolean):[]}
+function mockScore(){
+  var c=0,w=0,u=0;mockQs().forEach(function(q){var p=S.mock.ans[q.id];if(p==null)u++;else if(p===optsOf(q).a)c++;else w++});
+  return{c:c,w:w,u:u,n:c+w+u};
+}
+function mockCard(q){
+  var sent=S.mock.submitted,v=optsOf(q),picked=S.mock.ans[q.id],idx=S.mock.ids.indexOf(q.id)+1;
+  var o=v.o.map(function(x,i){
+    var cls="opt";
+    if(sent){if(i===v.a)cls+=" ok";else if(i===picked)cls+=" bad"}
+    else if(i===picked)cls+=" sel";
+    return'<button class="'+cls+'" data-q="'+esc(q.id)+'" data-i="'+i+'"'+(sent?" disabled":"")+' aria-pressed="'+(i===picked)+'"><i>'+"ABCDEFGH".charAt(i)+'</i><span>'+esc(x)+'</span></button>'}).join("");
+  var st=sent?'<span>'+(picked==null?"Not answered":picked===v.a?"Correct":"Wrong")+'</span>':'<span>Question '+idx+' of '+S.mock.ids.length+'</span>';
+  var e=sent?'<div class="exp"><b>Correct answer: '+"ABCDEFGH".charAt(v.a)+'. '+esc(v.o[v.a])+'</b>'+esc(q.exp||"The source gives no explanation for this question.")+'</div>':"";
+  var f=q.img?'<img class="qimg" src="'+esc(q.img)+'" alt="Figure for this question" loading="lazy">':"";
+  return'<article class="q" data-id="'+esc(q.id)+'"><div class="meta"><span>'+esc(q.subject)+' · '+esc(q.year)+'</span>'+st+'</div><p class="qt">'+esc(q.q)+'</p>'+f+o+e+'</article>';
+}
+function refreshMockCard(id){var el=$("list").querySelector('article[data-id="'+id+'"]'),q=byId(id);if(el&&q)el.outerHTML=mockCard(q)}
+function renderMock(){
+  var qs=mockQs(),h="";
+  if(S.mock.submitted){
+    var sc=mockScore();
+    h+='<div class="mockres"><b>'+esc(S.mock.year)+(S.mock.subject!=="All"?" · "+esc(S.mock.subject):"")+' — '+sc.c+' / '+sc.n+' correct</b><span>'+(sc.n?Math.round(sc.c*100/sc.n):0)+'% · '+sc.w+' wrong · '+sc.u+' not answered</span></div>';
+  } else {
+    h+='<div class="note">Answer the questions, then press Submit. Correct answers and explanations show only after you submit. The test submits by itself when the timer reaches zero.</div>';
+  }
+  $("list").innerHTML=h+qs.map(mockCard).join("");
+}
+function renderMockBar(){
+  var inMock=S.mode==="mock"&&!!S.mock;
+  $("bar").hidden=inMock;$("mockBar").hidden=!inMock;
+  if(!inMock)return;
+  if(S.mock.submitted){
+    var sc=mockScore();
+    $("mockTime").textContent="Score "+sc.c+"/"+sc.n;
+    $("mockProg").textContent=sc.w+" wrong · "+sc.u+" not answered";
+    $("bSubmitMock").hidden=true;$("bNewMock").hidden=false;$("bQuitMock").textContent="Close";
+  } else {
+    $("mockTime").textContent=fmtTime(mockRemain());
+    $("mockProg").textContent=Object.keys(S.mock.ans).length+"/"+S.mock.ids.length+" answered";
+    $("bSubmitMock").hidden=false;$("bNewMock").hidden=true;$("bQuitMock").textContent="Quit";
+  }
+}
+function submitMock(auto){
+  if(!S.mock||S.mock.submitted)return;
+  if(!auto&&!confirm("Submit the test now? You cannot change your answers after this."))return;
+  S.mock.submitted=true;S.mock.auto=!!auto;
+  mockQs().forEach(function(q){var p=S.mock.ans[q.id];if(p!=null)S.ans[q.id]=p});
+  save();render();window.scrollTo(0,0);
+}
+function mockInfo(){
+  var y=$("mkYear").value,s=$("mkSubj").value;
+  var n=all().filter(function(q){return String(q.year)===y&&(s==="All"||q.subject===s)}).length;
+  var mins=Math.ceil(n*1.8);
+  $("mkInfo").textContent=n+" question"+(n===1?"":"s")+" · "+mins+" minute"+(mins===1?"":"s")+" (1.8 minutes per question)";
+  $("bStartMock").disabled=!n;
+}
+function openMockSetup(){
+  var ys=[];all().forEach(function(q){var y=String(q.year);if(ys.indexOf(y)<0)ys.push(y)});ys.sort().reverse();
+  var cur=$("year").value;if(!cur||cur==="All"||ys.indexOf(cur)<0)cur=ys[0];
+  $("mkYear").innerHTML=ys.map(function(y){return'<option'+(y===cur?' selected':'')+'>'+esc(y)+'</option>'}).join("");
+  var ss=subjectsList().filter(function(s){return all().some(function(q){return q.subject===s})});
+  $("mkSubj").innerHTML='<option value="All"'+(S.subj==="All"?' selected':'')+'>All subjects</option>'+ss.map(function(s){return'<option'+(s===S.subj?' selected':'')+'>'+esc(s)+'</option>'}).join("");
+  mockInfo();setMockSetup(true);
+}
+function setMockSetup(open){
+  var m=$("mockSetup"),sc=$("scrimM");
+  m.classList.toggle("on",open);sc.classList.toggle("on",open);
+  m.setAttribute("aria-hidden",open?"false":"true");m.inert=!open;
+  lockScroll();
+  if(open)$("mkYear").focus();else if(!$("bar").hidden)$("bMock").focus();
+}
+$("bMock").onclick=openMockSetup;
+$("bCloseM").onclick=function(){setMockSetup(false)};
+$("scrimM").onclick=function(){setMockSetup(false)};
+$("mkYear").onchange=mockInfo;$("mkSubj").onchange=mockInfo;
+$("bStartMock").onclick=function(){
+  var y=$("mkYear").value,s=$("mkSubj").value;
+  var ids=all().filter(function(q){return String(q.year)===y&&(s==="All"||q.subject===s)}).map(function(q){return q.id});
+  if(!ids.length)return;
+  var mins=Math.ceil(ids.length*1.8);
+  S.mock={year:y,subject:s,ids:ids,ans:{},start:Date.now(),endsAt:Date.now()+mins*60000,submitted:false};
+  setMockSetup(false);S.mode="mock";
+  $("mPractice").setAttribute("aria-pressed","false");$("mReview").setAttribute("aria-pressed","false");
+  save();render();window.scrollTo(0,0);
+};
+$("bSubmitMock").onclick=function(){submitMock(false)};
+$("bNewMock").onclick=openMockSetup;
+$("bQuitMock").onclick=function(){
+  if(!S.mock)return;
+  if(!S.mock.submitted&&!confirm("Quit the mock test? Your answers in it will not be saved."))return;
+  S.mock=null;S.mode="practice";save();
+  $("mPractice").setAttribute("aria-pressed","true");$("mReview").setAttribute("aria-pressed","false");
+  render();window.scrollTo(0,0);
+};
 function card(q){
     var picked=S.ans[q.id],show=picked!=null,v=optsOf(q);
     var o=v.o.map(function(x,i){
@@ -61,17 +159,21 @@ function afterChange(id){
   renderStats();renderNav();
 }
 function renderList(){
+  if(S.mode==="mock"&&S.mock){renderMock();return}
   var t=$("search").value.toLowerCase(),y=$("year").value||"All",m=$("fMark").checked,n=$("fNew").checked;
   var qs=all().filter(function(q){
     return (S.subj==="All"||q.subject===S.subj)&&(y==="All"||String(q.year)===y)&&(!t||q.q.toLowerCase().indexOf(t)>=0||q.opts.some(function(o){return String(o).toLowerCase().indexOf(t)>=0}))&&(!m||S.mark[q.id])&&(!n||S.ans[q.id]==null)&&(S.mode!=="review"||S.ans[q.id]!=null)});
   if(!qs.length){$("list").innerHTML='<div class="empty">'+(S.mode==="review"?"No attempted questions match these filters. Answer some questions in Practice mode, then come back to review them.":"No questions match these filters. Clear a filter or import more questions below.")+'</div>';return}
   $("list").innerHTML=qs.map(card).join("");
 }
-function render(){renderNav();renderYears();renderResetSubj();renderStats();renderList()}
+function render(){renderNav();renderYears();renderResetSubj();renderStats();renderList();renderMockBar()}
 document.addEventListener("click",function(ev){
   var b=ev.target.closest("button");if(!b)return;
   if(b.dataset.s){S.subj=b.dataset.s;render();if($("subjDrawer").classList.contains("on"))setSubjMenu(false)}
-  else if(b.dataset.q){S.ans[b.dataset.q]=+b.dataset.i;save();afterChange(b.dataset.q)}
+  else if(b.dataset.q){
+    if(S.mode==="mock"&&S.mock&&!S.mock.submitted){S.mock.ans[b.dataset.q]=+b.dataset.i;save();refreshMockCard(b.dataset.q);renderMockBar()}
+    else if(S.mode!=="mock"){S.ans[b.dataset.q]=+b.dataset.i;save();afterChange(b.dataset.q)}
+  }
   else if(b.dataset.m){S.mark[b.dataset.m]=!S.mark[b.dataset.m];save();afterChange(b.dataset.m)}
   else if(b.dataset.r)openReport(b.dataset.r,b);
 });
@@ -95,11 +197,12 @@ $("bExp").onclick=function(){
 $("bRes").onclick=function(){if(confirm("Clear all attempts and bookmarks?")){S.ans={};S.mark={};save();render()}};
 $("bResSubj").onclick=function(){
   var s=$("resSubj").value;if(!s)return;
+  if(S.mode==="mock"&&S.mock&&!S.mock.submitted){$("msg").textContent="Quit or submit the mock test before you reset a subject.";return}
   if(!confirm("Clear your attempts and bookmarks for "+s+" and shuffle its options?"))return;
   var n=0;all().forEach(function(q){if(q.subject!==s)return;delete S.ans[q.id];delete S.mark[q.id];S.perm[q.id]=shuffled(q.opts.length);n++});
   save();render();$("msg").textContent=n+" question(s) in "+s+" reset; their options are in a new random order.";
 };
-function lockScroll(){document.body.classList.toggle("no-scroll",$("drawer").classList.contains("on")||$("subjDrawer").classList.contains("on")||$("report").classList.contains("on"))}
+function lockScroll(){document.body.classList.toggle("no-scroll",$("drawer").classList.contains("on")||$("subjDrawer").classList.contains("on")||$("report").classList.contains("on")||$("mockSetup").classList.contains("on"))}
 function panel(drawerId,scrimId,btnId,closeId,open){
   var d=$(drawerId),sc=$(scrimId),b=$(btnId);
   d.classList.toggle("on",open);sc.classList.toggle("on",open);
@@ -139,8 +242,18 @@ $("bCloseS").onclick=function(){setSubjMenu(false)};
 $("scrimS").onclick=function(){setSubjMenu(false)};
 document.addEventListener("keydown",function(e){
   if(e.key!=="Escape")return;
-  if($("report").classList.contains("on"))setReport(false);
+  if($("mockSetup").classList.contains("on"))setMockSetup(false);
+  else if($("report").classList.contains("on"))setReport(false);
   else if($("drawer").classList.contains("on"))setMenu(false);
   else if($("subjDrawer").classList.contains("on"))setSubjMenu(false);
 });
-load();render();
+load();
+if(S.mock&&!S.mock.submitted){S.mode="mock";$("mPractice").setAttribute("aria-pressed","false");$("mReview").setAttribute("aria-pressed","false")}
+render();
+if(S.mode==="mock"&&S.mock&&!S.mock.submitted&&mockRemain()<=0)submitMock(true);
+setInterval(function(){
+  if(S.mode!=="mock"||!S.mock||S.mock.submitted)return;
+  var r=mockRemain();
+  $("mockTime").textContent=fmtTime(r);
+  if(r<=0)submitMock(true);
+},1000);

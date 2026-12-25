@@ -19,16 +19,24 @@
     <div class="note">Source: a memory-based compilation of NEET MDS 2021, 2022 and 2025 papers. NBEMS publishes no official key, so answers here are unofficial and a few are wrong; questions flagged “Check the key” are ones I found contradictory. Subjects were tagged automatically, so some may sit in the wrong subject. The 2025 questions come with answers only. 2023 and 2024 are not included because the source lists only topics for them. The Periodontics and Pedodontics questions tagged 2017 to 2020 come from the Dental Pulse question bank (Vol. 1 and Vol. 3; AIPG, AIIMS and PGI papers), keyed from the printed answer key on those pages.
       <br><br><h3>Source: <a href="https://github.com/lms-guides/NEET_MDS_PYQs/blob/master/NEET%20MDS%20Question%20Papers%20(2021%E2%80%932025)_%20Memory-Based%20Questions%20with%20Answers_1795289195320.pdf">Source of the questions</a></h3>
     </div>
-    <div class="bar">
+    <div class="bar" id="bar">
       <button class="subjbtn" id="bSubj" aria-controls="subjDrawer" aria-expanded="false" aria-label="Choose subject"><span id="subjBtnLabel">All subjects</span><i>▾</i></button>
       <div class="seg" role="group" aria-label="Mode">
         <button id="mPractice" aria-pressed="true">Practice</button>
         <button id="mReview" aria-pressed="false">Review</button>
       </div>
+      <button class="mockbtn" id="bMock">Mock test</button>
       <input type="search" id="search" placeholder="Search questions or options" aria-label="Search questions or options">
       <select id="year" aria-label="Year"></select>
       <label class="chk"><input type="checkbox" id="fMark"> Bookmarked</label>
       <label class="chk"><input type="checkbox" id="fNew"> Unattempted</label>
+    </div>
+    <div class="mockbar" id="mockBar" hidden>
+      <b id="mockTime">0:00</b>
+      <span id="mockProg"></span>
+      <button class="btn" id="bSubmitMock">Submit</button>
+      <button class="btn alt" id="bNewMock" hidden>New test</button>
+      <button class="btn alt" id="bQuitMock">Quit</button>
     </div>
     <div id="list"></div>
   </main>
@@ -85,6 +93,21 @@
     <input id="repAns" type="text" placeholder="e.g. C) Erythroplakia">
     <a class="btn" id="repGo" href="https://github.com/lms-guides/NEET_MDS_PYQs/issues/new" target="_blank" rel="noopener">Open GitHub issue</a>
     <p>GitHub opens with the question and your answer filled in. If it asks you to sign in, sign in and the report form comes straight back. Never reported on GitHub before? You need a free GitHub account.</p>
+  </div>
+</div>
+<div class="scrim" id="scrimM"></div>
+<div class="modal" id="mockSetup" role="dialog" aria-modal="true" aria-labelledby="mkT" aria-hidden="true" inert>
+  <div class="drawer-head">
+    <h2 id="mkT">Start a mock test</h2>
+    <button class="x" id="bCloseM" aria-label="Close mock test setup">✕</button>
+  </div>
+  <div class="drawer-body">
+    <label class="fld" for="mkYear">Year</label>
+    <select id="mkYear" class="msel"></select>
+    <label class="fld" for="mkSubj">Subject</label>
+    <select id="mkSubj" class="msel"></select>
+    <p id="mkInfo"></p>
+    <button class="btn" id="bStartMock">Start test</button>
   </div>
 </div>
 <script src="data.js"></script>
