@@ -49,7 +49,8 @@ function card(q){
       var cls="opt";if(show){if(i===v.a)cls+=" ok";else if(i===picked)cls+=" bad"}
       return'<button class="'+cls+'" data-q="'+esc(q.id)+'" data-i="'+i+'"'+(show?" disabled":"")+'><i>'+"ABCDEFGH".charAt(i)+'</i><span>'+esc(x)+'</span></button>'}).join("");
     var w=show&&q.warn?'<div class="exp" style="border-color:var(--bad);background:var(--badbg)"><b>Check the key</b>'+esc(q.warn.replace(/^Check the key: /,''))+'</div>':'';var e=show?'<div class="exp"><b>Correct answer: '+"ABCDEFGH".charAt(v.a)+'. '+esc(v.o[v.a])+'</b>'+esc(q.exp||"The source gives no explanation for this question.")+'</div>'+w:"";
-    return'<article class="q" data-id="'+esc(q.id)+'"><div class="meta"><span>'+esc(q.subject)+' · '+esc(q.year)+'</span><span class="acts"><a class="flag" href="'+googleUrl(q)+'" target="_blank" rel="noopener">Refer online</a><button class="flag" data-r="'+esc(q.id)+'">Report</button><button class="flag" data-m="'+esc(q.id)+'" aria-pressed="'+(!!S.mark[q.id])+'">'+(S.mark[q.id]?"Bookmarked":"Bookmark")+'</button></span></div><p class="qt">'+esc(q.q)+'</p>'+o+e+'</article>';
+    var f=q.img?'<img class="qimg" src="'+esc(q.img)+'" alt="Figure for this question" loading="lazy">':'';
+    return'<article class="q" data-id="'+esc(q.id)+'"><div class="meta"><span>'+esc(q.subject)+' · '+esc(q.year)+'</span><span class="acts"><a class="flag" href="'+googleUrl(q)+'" target="_blank" rel="noopener">Refer online</a><button class="flag" data-r="'+esc(q.id)+'">Report</button><button class="flag" data-m="'+esc(q.id)+'" aria-pressed="'+(!!S.mark[q.id])+'">'+(S.mark[q.id]?"Bookmarked":"Bookmark")+'</button></span></div><p class="qt">'+esc(q.q)+'</p>'+f+o+e+'</article>';
 }
 function refreshCard(id){
   var el=$("list").querySelector('article[data-id="'+id+'"]'),q=byId(id);

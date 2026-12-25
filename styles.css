@@ -24,6 +24,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 .q{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:14px}
 .meta{display:flex;justify-content:space-between;gap:10px;color:var(--mute);font-size:13px;margin-bottom:8px}
 .qt{font:400 18px/1.55 "Literata",Georgia,serif;margin:0 0 12px;max-width:70ch}
+.qimg{display:block;width:min(100%,380px);height:auto;margin:0 0 12px;border:1px solid var(--line);border-radius:8px;background:#fff}
 .opt{all:unset;cursor:pointer;display:flex;gap:10px;width:100%;padding:10px 12px;margin-bottom:6px;border:1px solid var(--line);border-radius:8px}
 .opt:hover{border-color:var(--accent)}.opt i{font-style:normal;font-weight:700;min-width:1.2em}
 .opt.ok{background:var(--okbg);border-color:var(--ok)}.opt.bad{background:var(--badbg);border-color:var(--bad)}
