@@ -68,9 +68,9 @@ function renderMock(){
   var qs=mockQs(),h="";
   if(S.mock.submitted){
     var sc=mockScore();
-    h+='<div class="mockres"><b>'+esc(S.mock.year)+(S.mock.subject!=="All"?" · "+esc(S.mock.subject):"")+' — '+sc.c+' / '+sc.n+' correct</b><span>'+(sc.n?Math.round(sc.c*100/sc.n):0)+'% · '+sc.w+' wrong · '+sc.u+' not answered</span></div>';
+    h+='<div class="mockres"><b>'+esc(S.mock.subject==="All"?"All subjects":S.mock.subject)+' — '+sc.c+' / '+sc.n+' correct</b><span>'+(sc.n?Math.round(sc.c*100/sc.n):0)+'% · '+sc.w+' wrong · '+sc.u+' not answered</span></div>';
   } else {
-    h+='<div class="note">Answer the questions, then press Submit. Correct answers and explanations show only after you submit. The test submits by itself when the timer reaches zero.</div>';
+    h+='<div class="note">Answer the questions, then press Submit. Correct answers and explanations show only after you submit. The test submits by itself when the timer reaches zero. You get '+MOCK_SEC_Q+' seconds per question (80% of NEET MDS time), and the test lasts at most '+MOCK_MAX_SEC/60+' minutes.</div>';
   }
   $("list").innerHTML=h+qs.map(mockCard).join("");
 }
@@ -96,17 +96,18 @@ function submitMock(auto){
   mockQs().forEach(function(q){var p=S.mock.ans[q.id];if(p!=null)S.ans[q.id]=p});
   save();render();window.scrollTo(0,0);
 }
+/* NEET MDS allows 240 questions in 180 minutes (45 seconds per question).
+   The mock test gives 80% of that time: 36 seconds per question, and never more than 180 minutes. */
+var MOCK_SEC_Q=36,MOCK_MAX_SEC=10800,MOCK_MAX_Q=Math.floor(MOCK_MAX_SEC/MOCK_SEC_Q);
+function mockPool(){var s=$("mkSubj").value;return all().filter(function(q){return s==="All"||q.subject===s})}
 function mockInfo(){
-  var y=$("mkYear").value,s=$("mkSubj").value;
-  var n=all().filter(function(q){return String(q.year)===y&&(s==="All"||q.subject===s)}).length;
-  var mins=Math.ceil(n*1.8);
-  $("mkInfo").textContent=n+" question"+(n===1?"":"s")+" · "+mins+" minute"+(mins===1?"":"s")+" (1.8 minutes per question)";
+  var pool=mockPool(),n=Math.min(pool.length,MOCK_MAX_Q),mins=Math.ceil(n*MOCK_SEC_Q/60);
+  var t=n===pool.length?n+" question"+(n===1?"":"s")+" · "+mins+" minute"+(mins===1?"":"s"):"Random "+n+" of "+pool.length+" questions · "+mins+" minutes (maximum)";
+  t+=" · "+MOCK_SEC_Q+" seconds per question · new random order each time";
+  $("mkInfo").textContent=t;
   $("bStartMock").disabled=!n;
 }
 function openMockSetup(){
-  var ys=[];all().forEach(function(q){var y=String(q.year);if(ys.indexOf(y)<0)ys.push(y)});ys.sort().reverse();
-  var cur=$("year").value;if(!cur||cur==="All"||ys.indexOf(cur)<0)cur=ys[0];
-  $("mkYear").innerHTML=ys.map(function(y){return'<option'+(y===cur?' selected':'')+'>'+esc(y)+'</option>'}).join("");
   var ss=subjectsList().filter(function(s){return all().some(function(q){return q.subject===s})});
   $("mkSubj").innerHTML='<option value="All"'+(S.subj==="All"?' selected':'')+'>All subjects</option>'+ss.map(function(s){return'<option'+(s===S.subj?' selected':'')+'>'+esc(s)+'</option>'}).join("");
   mockInfo();setMockSetup(true);
@@ -116,18 +117,18 @@ function setMockSetup(open){
   m.classList.toggle("on",open);sc.classList.toggle("on",open);
   m.setAttribute("aria-hidden",open?"false":"true");m.inert=!open;
   lockScroll();
-  if(open)$("mkYear").focus();else if(!$("bar").hidden)$("bMock").focus();
+  if(open)$("mkSubj").focus();else if(!$("bar").hidden)$("bMock").focus();
 }
 $("bMock").onclick=openMockSetup;
 $("bCloseM").onclick=function(){setMockSetup(false)};
 $("scrimM").onclick=function(){setMockSetup(false)};
-$("mkYear").onchange=mockInfo;$("mkSubj").onchange=mockInfo;
+$("mkSubj").onchange=mockInfo;
 $("bStartMock").onclick=function(){
-  var y=$("mkYear").value,s=$("mkSubj").value;
-  var ids=all().filter(function(q){return String(q.year)===y&&(s==="All"||q.subject===s)}).map(function(q){return q.id});
+  var s=$("mkSubj").value;
+  var pool=mockPool().map(function(q){return q.id});
+  var ids=shuffled(pool.length).slice(0,MOCK_MAX_Q).map(function(i){return pool[i]});
   if(!ids.length)return;
-  var mins=Math.ceil(ids.length*1.8);
-  S.mock={year:y,subject:s,ids:ids,ans:{},start:Date.now(),endsAt:Date.now()+mins*60000,submitted:false};
+  S.mock={subject:s,ids:ids,ans:{},start:Date.now(),endsAt:Date.now()+ids.length*MOCK_SEC_Q*1000,submitted:false};
   setMockSetup(false);S.mode="mock";
   $("mPractice").setAttribute("aria-pressed","false");$("mReview").setAttribute("aria-pressed","false");
   save();render();window.scrollTo(0,0);
