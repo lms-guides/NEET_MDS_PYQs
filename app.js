@@ -1,6 +1,7 @@
-var S={subj:"All",mode:"practice",ans:{},mark:{},extra:[],perm:{},mock:null};
-function load(){try{var d=JSON.parse(localStorage.getItem("mdsPyq")||"{}");S.ans=d.ans||{};S.mark=d.mark||{};S.extra=d.extra||[];S.perm=d.perm||{};S.mock=d.mock||null}catch(e){}}
-function save(){try{localStorage.setItem("mdsPyq",JSON.stringify({ans:S.ans,mark:S.mark,extra:S.extra,perm:S.perm,mock:S.mock}))}catch(e){}}
+var S={subj:"All",mode:"practice",ans:{},mark:{},extra:[],perm:{},mock:null,mockCount:{}};
+function load(){try{var d=JSON.parse(localStorage.getItem("mdsPyq")||"{}");S.ans=d.ans||{};S.mark=d.mark||{};S.extra=d.extra||[];S.perm=d.perm||{};S.mock=d.mock||null;S.mockCount=d.mockCount||{}}catch(e){}}
+function save(){try{localStorage.setItem("mdsPyq",JSON.stringify({ans:S.ans,mark:S.mark,extra:S.extra,perm:S.perm,mock:S.mock,mockCount:S.mockCount}))}catch(e){}}
+function solvedCount(s){return S.mockCount[s]||0}
 function shuffled(n){var a=[],i,j,k,t;for(i=0;i<n;i++)a.push(i);for(j=n-1;j>0;j--){k=Math.floor(Math.random()*(j+1));t=a[j];a[j]=a[k];a[k]=t}return a}
 function optsOf(q){var p=S.perm[q.id];if(!p||p.length!==q.opts.length)p=q.opts.map(function(_,i){return i});return{o:p.map(function(i){return q.opts[i]}),a:p.indexOf(q.ans)}}
 function byId(id){return all().filter(function(q){return q.id===id})[0]}
@@ -47,12 +48,18 @@ function renderStats(){
 function fmtTime(s){if(s<0)s=0;var h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;function p(n){return(n<10?"0":"")+n}return(h?h+":":"")+p(m)+":"+p(x)}
 function mockRemain(){return Math.round((S.mock.endsAt-Date.now())/1000)}
 function mockQs(){return S.mock?S.mock.ids.map(byId).filter(Boolean):[]}
+/* Option order for the mock test. The mock has its own shuffle, so practice order stays the same. */
+function mockOpts(q){
+  var v=optsOf(q),m=S.mock&&S.mock.perm?S.mock.perm[q.id]:null;
+  if(!m||m.length!==v.o.length)return v;
+  return{o:m.map(function(i){return v.o[i]}),a:m.indexOf(v.a)};
+}
 function mockScore(){
-  var c=0,w=0,u=0;mockQs().forEach(function(q){var p=S.mock.ans[q.id];if(p==null)u++;else if(p===optsOf(q).a)c++;else w++});
+  var c=0,w=0,u=0;mockQs().forEach(function(q){var p=S.mock.ans[q.id];if(p==null)u++;else if(p===mockOpts(q).a)c++;else w++});
   return{c:c,w:w,u:u,n:c+w+u};
 }
 function mockCard(q){
-  var sent=S.mock.submitted,v=optsOf(q),picked=S.mock.ans[q.id],idx=S.mock.ids.indexOf(q.id)+1;
+  var sent=S.mock.submitted,v=mockOpts(q),picked=S.mock.ans[q.id],idx=S.mock.ids.indexOf(q.id)+1;
   var o=v.o.map(function(x,i){
     var cls="opt";
     if(sent){if(i===v.a)cls+=" ok";else if(i===picked)cls+=" bad"}
@@ -93,7 +100,12 @@ function submitMock(auto){
   if(!S.mock||S.mock.submitted)return;
   if(!auto&&!confirm("Submit the test now? You cannot change your answers after this."))return;
   S.mock.submitted=true;S.mock.auto=!!auto;
-  mockQs().forEach(function(q){var p=S.mock.ans[q.id];if(p!=null)S.ans[q.id]=p});
+  S.mockCount[S.mock.subject]=solvedCount(S.mock.subject)+1;
+  mockQs().forEach(function(q){
+    var p=S.mock.ans[q.id];if(p==null)return;
+    var v=optsOf(q),m=S.mock.perm&&S.mock.perm[q.id];
+    S.ans[q.id]=(m&&m.length===v.o.length&&m[p]!=null)?m[p]:p;
+  });
   save();render();window.scrollTo(0,0);
 }
 /* NEET MDS allows 240 questions in 180 minutes (45 seconds per question).
@@ -103,13 +115,15 @@ function mockPool(){var s=$("mkSubj").value;return all().filter(function(q){retu
 function mockInfo(){
   var pool=mockPool(),n=Math.min(pool.length,MOCK_MAX_Q),mins=Math.ceil(n*MOCK_SEC_Q/60);
   var t=n===pool.length?n+" question"+(n===1?"":"s")+" · "+mins+" minute"+(mins===1?"":"s"):"Random "+n+" of "+pool.length+" questions · "+mins+" minutes (maximum)";
-  t+=" · "+MOCK_SEC_Q+" seconds per question · new random order each time";
+  t+=" · "+MOCK_SEC_Q+" seconds per question · random question and option order each time";
   $("mkInfo").textContent=t;
+  var c=solvedCount($("mkSubj").value);
+  $("mkSolved").textContent=c+" mock test"+(c===1?"":"s")+" solved for "+($("mkSubj").value==="All"?"all subjects":$("mkSubj").value)+".";
   $("bStartMock").disabled=!n;
 }
 function openMockSetup(){
   var ss=subjectsList().filter(function(s){return all().some(function(q){return q.subject===s})});
-  $("mkSubj").innerHTML='<option value="All"'+(S.subj==="All"?' selected':'')+'>All subjects</option>'+ss.map(function(s){return'<option'+(s===S.subj?' selected':'')+'>'+esc(s)+'</option>'}).join("");
+  $("mkSubj").innerHTML='<option value="All"'+(S.subj==="All"?' selected':'')+'>All subjects ('+solvedCount("All")+')</option>'+ss.map(function(s){return'<option value="'+esc(s)+'"'+(s===S.subj?' selected':'')+'>'+esc(s)+' ('+solvedCount(s)+')</option>'}).join("");
   mockInfo();setMockSetup(true);
 }
 function setMockSetup(open){
@@ -128,7 +142,9 @@ $("bStartMock").onclick=function(){
   var pool=mockPool().map(function(q){return q.id});
   var ids=shuffled(pool.length).slice(0,MOCK_MAX_Q).map(function(i){return pool[i]});
   if(!ids.length)return;
-  S.mock={subject:s,ids:ids,ans:{},start:Date.now(),endsAt:Date.now()+ids.length*MOCK_SEC_Q*1000,submitted:false};
+  var perm={};
+  ids.forEach(function(id){var q=byId(id);if(q)perm[id]=shuffled(q.opts.length)});
+  S.mock={subject:s,ids:ids,ans:{},perm:perm,start:Date.now(),endsAt:Date.now()+ids.length*MOCK_SEC_Q*1000,submitted:false};
   setMockSetup(false);S.mode="mock";
   $("mPractice").setAttribute("aria-pressed","false");$("mReview").setAttribute("aria-pressed","false");
   save();render();window.scrollTo(0,0);
@@ -195,12 +211,13 @@ $("bExp").onclick=function(){
   $("gExp").open=true;$("exp").focus();$("exp").select();
   $("msg").textContent=S.extra.length?"Your imported questions are in the box above. Copy them to keep a backup.":"You have no imported questions to export.";
 };
-$("bRes").onclick=function(){if(confirm("Clear all attempts and bookmarks?")){S.ans={};S.mark={};save();render()}};
+$("bRes").onclick=function(){if(confirm("Clear all attempts and bookmarks?")){S.ans={};S.mark={};S.mockCount={};save();render()}};
 $("bResSubj").onclick=function(){
   var s=$("resSubj").value;if(!s)return;
   if(S.mode==="mock"&&S.mock&&!S.mock.submitted){$("msg").textContent="Quit or submit the mock test before you reset a subject.";return}
   if(!confirm("Clear your attempts and bookmarks for "+s+" and shuffle its options?"))return;
   var n=0;all().forEach(function(q){if(q.subject!==s)return;delete S.ans[q.id];delete S.mark[q.id];S.perm[q.id]=shuffled(q.opts.length);n++});
+  delete S.mockCount[s];
   save();render();$("msg").textContent=n+" question(s) in "+s+" reset; their options are in a new random order.";
 };
 function lockScroll(){document.body.classList.toggle("no-scroll",$("drawer").classList.contains("on")||$("subjDrawer").classList.contains("on")||$("report").classList.contains("on")||$("mockSetup").classList.contains("on"))}
